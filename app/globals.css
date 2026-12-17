@@ -1,26 +1,85 @@
 @import "tailwindcss";
 
+/* Brand tokens: rename BhaktiMotion AI / recolor here and in lib/brand.ts only. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fbf7ef;
+  --foreground: #1b1a2e;
+  --surface: #ffffff;
+  --surface-2: #f3ecdd;
+  --border: #e4d9c3;
+  --muted: #6b6a7d;
+  --accent: #d9731a;
+  --accent-fg: #ffffff;
+  --gold: #b8860b;
+  --danger: #c0392b;
+  --ok: #2f8f5b;
+}
+
+:root[data-theme="dark"] {
+  --background: #0b1020;
+  --foreground: #f1ecdf;
+  --surface: #131a31;
+  --surface-2: #1a2342;
+  --border: #27325a;
+  --muted: #9aa1c0;
+  --accent: #ff9f2e;
+  --accent-fg: #1a1203;
+  --gold: #e8b84a;
+  --danger: #ff6b5c;
+  --ok: #4fd18b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0b1020;
+    --foreground: #f1ecdf;
+    --surface: #131a31;
+    --surface-2: #1a2342;
+    --border: #27325a;
+    --muted: #9aa1c0;
+    --accent: #ff9f2e;
+    --accent-fg: #1a1203;
+    --gold: #e8b84a;
+    --danger: #ff6b5c;
+    --ok: #4fd18b;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accentfg: var(--accent-fg);
+  --color-gold: var(--gold);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --font-sans: var(--font-geist-sans), "Noto Sans Devanagari", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-display: var(--font-display), Georgia, serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

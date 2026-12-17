@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum JobState {
+  draft
+  queued
+  planning
+  generating_script
+  generating_audio
+  generating_scenes
+  processing_video
+  rendering
+  completed
+  failed
+  cancelled
+}
+
+enum SceneStatus {
+  pending
+  queued
+  generating
+  completed
+  failed
+}
+
+enum AssetKind {
+  reference_image
+  character_reference
+  scene_clip
+  narration
+  music
+  export
+  thumbnail
+  subtitle
+}
+
+enum AudioKind {
+  narration
+  music
+  model_audio
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions  Session[]
+  projects  Project[]
+  assets    Asset[]
+  jobs      GenerationJob[]
+  usage     UsageRecord[]
+  providers ProviderConfiguration[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Project {
+  id                String   @id @default(cuid())
+  userId            String
+  title             String
+  topic             String
+  brief             String?
+  status            JobState @default(draft)
+  language          String   @default("hi-IN")
+  targetDurationSec Int
+  actualDurationSec Float?
+  aspectRatio       String   @default("16:9")
+  resolution        String   @default("720p")
+  fps               Int      @default(24)
+  style             String   @default("2d-devotional")
+  videoModel        String?
+  settings          Json     @default("{}")
+  storyText         String?
+  planApproved      Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  characters  Character[]
+  scenes      Scene[]
+  assets      Asset[]
+  jobs        GenerationJob[]
+  audioTracks AudioTrack[]
+  renders     Render[]
+  usage       UsageRecord[]
+
+  @@index([userId, updatedAt])
+}
+
+model Character {
+  id                String   @id @default(cuid())
+  projectId         String
+  name              String
+  appearance        String
+  skinTone          String?
+  clothing          String?
+  hairstyle         String?
+  attributes        String?
+  palette           String?
+  animationStyle    String?
+  consistency       String?
+  referenceAssetIds String[] @default([])
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model Scene {
+  id                   String      @id @default(cuid())
+  projectId            String
+  position             Int
+  title                String
+  durationSec          Int
+  narrationText        String      @default("")
+  visualPrompt         String
+  negativePrompt       String?
+  cameraMovement       String?
+  transition           String      @default("dissolve")
+  characterIds         String[]    @default([])
+  referenceAssetIds    String[]    @default([])
+  status               SceneStatus @default(pending)
+  clipAssetId          String?
+  narrationAssetId     String?
+  narrationDurationSec Float?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  generations SceneGeneration[]
+
+  @@index([projectId, position])
+}
+
+model SceneGeneration {
+  id            String      @id @default(cuid())
+  sceneId       String
+  attempt       Int
+  providerJobId String?
+  model         String
+  resolution    String?
+  durationSec   Int
+  status        SceneStatus @default(queued)
+  cost          Float?
+  error         String?
+  outputAssetId String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  scene         Scene       @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+
+  @@unique([sceneId, attempt])
+  @@index([providerJobId])
+}
+
+model Asset {
+  id          String    @id @default(cuid())
+  userId      String
+  projectId   String?
+  kind        AssetKind
+  name        String
+  storageKey  String    @unique
+  mimeType    String
+  sizeBytes   Int
+  durationSec Float?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId, kind])
+  @@index([projectId])
+}
+
+model GenerationJob {
+  id         String   @id @default(cuid())
+  userId     String
+  projectId  String
+  type       String
+  state      JobState @default(queued)
+  stage      String?
+  totalUnits Int      @default(0)
+  doneUnits  Int      @default(0)
+  error      String?
+  errorHint  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, state])
+  @@index([projectId])
+}
+
+model AudioTrack {
+  id        String    @id @default(cuid())
+  projectId String
+  kind      AudioKind
+  assetId   String?
+  volume    Float     @default(1)
+  ducking   Boolean   @default(true)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model Render {
+  id               String   @id @default(cuid())
+  projectId        String
+  status           JobState @default(queued)
+  settings         Json     @default("{}")
+  videoAssetId     String?
+  srtAssetId       String?
+  thumbnailAssetId String?
+  durationSec      Float?
+  error            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model ProviderConfiguration {
+  id        String   @id @default(cuid())
+  userId    String
+  provider  String
+  prefs     Json     @default("{}")
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+}
+
+model UsageRecord {
+  id            String   @id @default(cuid())
+  userId        String
+  projectId     String?
+  provider      String
+  kind          String
+  units         Float    @default(0)
+  cost          Float?
+  providerJobId String?
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project       Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
